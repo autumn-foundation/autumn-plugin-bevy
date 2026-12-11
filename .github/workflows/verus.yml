@@ -31,44 +31,25 @@ concurrency:
 permissions:
   contents: read
 
+# Each step runs one `cargo xtask` task. `cargo xtask list` shows the
+# commands, and `cargo xtask ci` runs the same gates locally.
 jobs:
   verus:
     name: Verus proofs
-    runs-on: ubuntu-latest
     timeout-minutes: 30
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Verus
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dir="$RUNNER_TEMP/verus"
-          mkdir -p "$dir"
-          # The newest release with a Linux asset.
-          tag="$(gh api 'repos/verus-lang/verus/releases?per_page=30' \
-            --jq '[.[] | select(any(.assets[]; .name | endswith("x86-linux.zip")))][0].tag_name')"
-          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
-            echo "::error::no Verus release has an x86-linux.zip asset"
-            exit 1
-          fi
-          echo "Verus release: $tag"
-          gh release download "$tag" --repo verus-lang/verus --pattern '*x86-linux.zip' --dir "$dir"
-          unzip -q "$dir"/*.zip -d "$dir"
-          verus_bin="$(find "$dir" -type f -name verus -perm -u+x | head -n 1)"
-          if [ -z "$verus_bin" ]; then
-            echo "::error::the Verus release asset has no verus binary"
-            exit 1
-          fi
-          # Verus needs one exact Rust toolchain. It names it in a hint.
-          out="$("$verus_bin" --version 2>&1)" || true
-          version="$(printf '%s\n' "$out" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+-x86_64-unknown-linux-gnu' | head -n 1 | cut -d- -f1)" || true
-          if [ -n "$version" ]; then
-            echo "Verus needs Rust $version"
-            rustup toolchain install "$version" --profile minimal
-          fi
-          "$verus_bin" --version
-          echo "VERUS_BIN=$verus_bin" >> "$GITHUB_ENV"
-
-      - name: Verify specs
-        run: ./scripts/verify-verus.sh
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.0"
+      - uses: Swatinem/rust-cache@v2
+      # The key holds the Verus commit pin, so a new pin builds afresh.
+      - uses: actions/cache@v4
+        with:
+          path: ~/verus-src/source/target-verus
+          key: verus-${{ hashFiles('xtask/src/verus.rs') }}
+      # Verus builds from source at the commit that xtask pins, with z3
+      # from the pinned PyPI wheel (SHA-256 checked).
+      - name: Verify the policy spec
+        run: cargo xtask verus

@@ -58,16 +58,21 @@ fn ci_workflow_has_required_jobs() {
             "ci.yml needs the job {job}"
         );
     }
-    for needle in [
-        "ubuntu-latest",
-        "macos-latest",
-        "windows-latest",
-        "--fail-under-lines 85",
-        "1.97",
-        "-D warnings",
-        "--no-default-features",
-    ] {
+    for needle in ["ubuntu-latest", "macos-latest", "windows-latest", "1.97"] {
         assert!(ci.contains(needle), "ci.yml must contain {needle}");
+    }
+    // The CI steps run `cargo xtask <task>`. The task table holds the
+    // commands. Compare without white space: rustfmt sets the layout.
+    let tasks: String = read("xtask/src/repo.rs").split_whitespace().collect();
+    for needle in [
+        r#""--fail-under-lines","85""#,
+        r#""-D","warnings""#,
+        r#""--no-default-features""#,
+    ] {
+        assert!(
+            tasks.contains(needle),
+            "xtask/src/repo.rs must contain {needle}"
+        );
     }
     let gate = ci.split("\n  ci-gate:").nth(1).expect("ci-gate job");
     let needs = gate
@@ -109,7 +114,7 @@ fn verus_spec_and_job_exist() {
         );
     }
     let job = read(".github/workflows/verus.yml");
-    assert!(job.contains("scripts/verify-verus.sh"));
-    let script = read("scripts/verify-verus.sh");
-    assert!(script.contains("verification/*.rs"));
+    assert!(job.contains("cargo xtask verus"));
+    let tasks = read("xtask/src/repo.rs");
+    assert!(tasks.contains(r#"VERUS_SPECS: &[&str] = &["verification"]"#));
 }

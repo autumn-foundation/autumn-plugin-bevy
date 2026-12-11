@@ -12,6 +12,10 @@ keywords = ["autumn", "bevy", "ecs", "plugin", "simulation"]
 categories = ["web-programming::http-server", "game-development", "simulation"]
 exclude = ["/.github", "/verification", "/scripts"]
 
+[workspace]
+# The xtask crate is the task runner. It is not published.
+members = [".", "xtask"]
+
 [dependencies]
 # No default features: the plugin needs only the core plugin API. The app
 # turns on the autumn-web features that it uses.
