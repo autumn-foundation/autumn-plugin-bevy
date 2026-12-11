@@ -20,6 +20,8 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
 
+# Each step runs one `cargo xtask` task. `cargo xtask list` shows the
+# commands, and `cargo xtask ci` runs the same gates locally.
 jobs:
   fmt:
     name: Format
@@ -30,7 +32,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.97.0
         with:
           components: rustfmt
-      - run: cargo fmt --all -- --check
+      - run: cargo xtask fmt
 
   clippy:
     name: Clippy
@@ -45,8 +47,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2.7.8
       # pedantic and nursery are on in Cargo.toml. unwrap, expect and panic
       # are denied outside tests.
-      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
-      - run: cargo clippy --locked --all-targets --no-default-features -- -D warnings
+      - run: cargo xtask clippy
+      - name: The xtask crate and the CI guards
+        run: cargo xtask self-check
 
   test:
     name: Test (${{ matrix.os }})
@@ -61,12 +64,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2.7.8
-      - name: Test with default features
-        run: cargo test --locked --all-targets
-      - name: Test the doc examples
-        run: cargo test --locked --doc
-      - name: Test with no default features
-        run: cargo test --locked --all-targets --no-default-features
+      - name: Test with default features, the doc examples, then no default features
+        run: cargo xtask test
 
   coverage:
     name: Coverage
@@ -83,7 +82,7 @@ jobs:
         with:
           tool: cargo-llvm-cov
       - name: Line coverage of 85 percent or more
-        run: cargo llvm-cov --locked --all-features --fail-under-lines 85 --lcov --output-path lcov.info
+        run: cargo xtask coverage
       - uses: actions/upload-artifact@v7
         with:
           name: lcov
@@ -98,7 +97,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2.7.8
-      - run: cargo check --locked --all-targets --all-features
+      - run: cargo xtask msrv
 
   docs:
     name: Docs
@@ -109,9 +108,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.97.0
       - uses: Swatinem/rust-cache@v2.7.8
-      - run: cargo doc --locked --no-deps --all-features
-        env:
-          RUSTDOCFLAGS: -D warnings
+      - run: cargo xtask doc
 
   ci-gate:
     name: CI gate
@@ -120,12 +117,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.97.0
       - name: All required jobs passed
+        run: cargo xtask ci-gate
         env:
           NOT_PASSED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
-        run: |
-          echo "results: ${{ join(needs.*.result, ', ') }}"
-          if [ "$NOT_PASSED" = "true" ]; then
-            echo "::error::a required job did not pass"
-            exit 1
-          fi
+          RESULTS: ${{ join(needs.*.result, ', ') }}

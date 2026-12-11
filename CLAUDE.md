@@ -5,6 +5,8 @@ An Autumn plugin that runs one headless Bevy app on its own thread. Read
 
 ## Commands
 
+CI runs each gate through `cargo xtask <task>` (`xtask/src/repo.rs`). `cargo xtask list` shows the commands. `cargo xtask ci` runs all CI tasks in order. A new CI step is a task plus one `run: cargo xtask <task>` line. Do not put logic in the YAML.
+
 - Build: `cargo build --all-targets`
 - Format: `cargo fmt --all`
 - Lint: `cargo clippy --all-targets --all-features -- -D warnings`
@@ -12,7 +14,7 @@ An Autumn plugin that runs one headless Bevy app on its own thread. Read
 - Test: `cargo test --all-features` (the doctests run too)
 - Docs: `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features`
 - Coverage: `cargo llvm-cov --all-features --fail-under-lines 85`
-- Verus: `scripts/verify-verus.sh` (needs `verus` on `PATH`)
+- Verus: `cargo xtask verus` (builds the pinned Verus; `VERUS` and `VERUS_Z3_PATH` select a local build)
 
 ## Rules
 
